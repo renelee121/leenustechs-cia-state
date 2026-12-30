@@ -30,7 +30,7 @@ flowchart LR
     API -->|"evento inicial"| Lobby["Kafka: lobby"]
     Lobby --> State["State Machine Broker"]
     State -->|"transacción: estado + outbox"| RTDB["Firebase RTDB"]
-    RTDB -->|"intenciones vigentes"| Outbox["OutboxPublisher"]
+    RTDB -->|"intenciones vigentes"| Outbox["OutboxService"]
     Outbox -->|"comandos por Kafka"| Workers["Workers MS"]
     Workers -->|"resultados por Kafka"| State
     Outbox --> Final["Kafka: respuesta final"]
@@ -51,21 +51,32 @@ permisos reales de lectura del TPV dependen del despliegue.
 
 ### Componentes internos
 
-| Componente | Responsabilidad |
-| --- | --- |
-| `KafkaListenerAdapter` | Consume los cuatro tópicos de entrada y valida el origen del evento. |
-| `CommandDispatcherServiceImpl` | Enruta el comando hacia un `EventOperation` registrado. |
-| `LoginUseCase` | Declara las etapas del workflow `LOGIN`, actualmente registrado. |
-| `EventStateServiceImpl` | Aplica transiciones, plazos y publicaciones pendientes en una transacción RTDB. |
-| `StagePayloadAggregator` | Combina resultados contra la entrada de la etapa de forma determinista. |
-| `FirebaseEventStateRepository` | Implementa transacciones, consultas indexadas y codificación del estado. |
-| `OutboxPublisher` | Confirma la intención vigente, publica en Kafka y registra su entrega. |
-| `WorkflowReconciler` | Descubre etapas vencidas y asigna plazos a ejecuciones antiguas. |
-| `DefaultErrorHandler` | Aplica reintentos limitados y recuperación hacia `<inputTopic>.DLT`. |
+La clase de arranque es `mx.com.leenustechs.ciaState.Application`. Spring ensambla los
+adaptadores y los casos de uso bajo ese paquete. Si un lanzador usaba la clase
+principal anterior, debe apuntar a la nueva o ejecutar el JAR de Spring Boot.
+
+| Paquete | Responsabilidad | Verificación |
+| --- | --- | --- |
+| `adapter.in.kafka` | `CustomDeserializer` lee el mensaje. Los cuatro métodos de `KafkaListenerImpl` verifican el origen y delegan una vez por evento admitido. | `KafkaListenerBindingTest`, `KafkaListenerImplTest` |
+| `application.port.in`, `application.service` | `CommandDispatcherServiceImpl` implementa `CommandDispatcherService`. Registra los tipos que declara cada `EventOperation` y rechaza colisiones al arrancar. | `CommandDispatcherServiceImplTest`, `ApplicationStartupTest` |
+| `application.usecase`, `domain.workflow` | `LoginUseCase` declara las etapas. `WorkflowStage` y `StageUtils` protegen la secuencia y la unicidad de los pasos. | `LoginFlowTest`, `WorkflowStageTest`, `StageUtilsTest` |
+| `application.service` | `EventStateServiceImpl` coordina las transiciones. `StagePayloadAggregator` combina resultados. `WorkflowOutbox` crea y cancela intenciones en la misma transacción. | `EventStateServiceImplTest`, `StagePayloadAggregatorTest`, `WorkflowDeadlineTest` |
+| `adapter.in.scheduling`, `application.service` | `OutboxPublisher` y `WorkflowReconciler` disparan tres tareas y registran métricas. `OutboxService` y `WorkflowReconciliationService` conservan sus propios cursores y deciden las acciones. | `OutboxPublisherTest`, `WorkflowReconcilerTest` |
+| `application.port.out`, `adapter.out.persistence` | `FirebaseEventStateRepository` implementa `SagaStateStore` y traduce el estado a registros de RTDB. | `FirebaseEventStateRepositoryTest`, `OutboxScanTest`, `DeadlineScanTest` |
+| `adapter.out.kafka` | `KafkaWorkflowDestinations` traduce pasos a tópicos. `KafkaProducerImpl` implementa `EventPublisher` y conserva el futuro de envío para esperar el ACK. | `KafkaWorkflowDestinationsTest`, `KafkaProducerImplTest` |
+| `infrastructure.config`, `infrastructure.mapping` | Configuración de Spring, Kafka, reintentos y RTDB. MapStruct traduce entre modelos internos y DTO compartidos. | `KafkaConfigTest`, `WorkflowMappingTest`, `LayerBoundaryTest` |
+
+El puerto conserva la firma `CommonModelResponse execute(CommonModel event)`.
+El evento de `application.model` mantiene el campo JSON `command` y el árbol
+`JsonNode` del payload. El registro usa `getCommand()` y un único `EnumMap`
+indexado por `domain.types.OperationType`. `LOGIN` tiene un caso registrado.
+`LOGOUT` es un valor válido sin caso de uso y se rechaza en el despacho.
+Un nombre desconocido se rechaza al deserializar. Una respuesta nula del
+caso de uso produce `EmptyOperationResponseException`.
 
 ### Workflow Login
 
-La secuencia declarada en [LoginUseCase.java](src/main/java/mx/com/leenustechs/ciaState/business/useCases/LoginUseCase.java) es:
+La secuencia declarada en [LoginUseCase.java](src/main/java/mx/com/leenustechs/ciaState/application/usecase/LoginUseCase.java) es:
 
 | Etapa (`stageIndex`) | Pasos | Ejecución |
 | --- | --- | --- |
@@ -127,7 +138,7 @@ correlación del comando y la ejecución, el worker y la etapa activa.
 
 ### Tópicos Kafka
 
-Los nombres completos están definidos en [KafkaTopics.java](src/main/java/mx/com/leenustechs/ciaState/models/constants/KafkaTopics.java).
+Los nombres completos están definidos en [KafkaTopic.java](src/main/java/mx/com/leenustechs/ciaState/application/port/out/KafkaTopic.java).
 
 | Tópico | Uso del State Machine |
 | --- | --- |
@@ -143,6 +154,14 @@ Los nombres completos están definidos en [KafkaTopics.java](src/main/java/mx/co
 | `leenustechs-cia-modules` | Comandos a `MODULES`. |
 | `leenustechs-cia-response-final` | Publicación del resultado final del workflow. |
 | `<inputTopic>.DLT` | Publicación de mensajes que no pudieron procesarse. |
+
+En las publicaciones se conserva la clave de transacción. El productor envía
+`origin-service` y, cuando existe, `event-id`. La recuperación conserva la
+cabecera `exception-type` con el nombre histórico de las excepciones directas
+`TransactionNotFoundException` y `EmptyOperationResponseException`, que ahora
+viven en `application.exception`. Si Spring las envuelve, se informa el nombre
+de la excepción que recibe el recuperador. Se mantienen los bytes originales
+de mensajes que fallan al deserializar.
 
 Los cuatro primeros son los únicos tópicos consumidos por este servicio. Los
 `.DLT` generados por el manejador no son los tópicos de fallos de workers y no se
@@ -350,7 +369,7 @@ Los IDs de transacción y evento no se usan como etiquetas de métricas.
 Desde la raíz del repositorio, con Java 21 y Maven disponibles:
 
 ```sh
-mvn verify
+mvn clean verify
 ```
 
 Para ejecutar el servicio, configurar las credenciales y conexiones anteriores:
@@ -358,6 +377,10 @@ Para ejecutar el servicio, configurar las credenciales y conexiones anteriores:
 ```sh
 mvn spring-boot:run
 ```
+
+JaCoCo escribe el reporte en `target/site/jacoco/index.html` y exige al menos
+el 80 % de las líneas de cada paquete. La validación de la migración comprueba
+también el 85 % global. Se excluyen el arranque y las constantes de tópicos.
 
 La suite valida el contexto real de Spring con Firebase simulado y listeners
 Kafka detenidos, mantiene activo el verificador de compatibilidad y prueba el

@@ -6,18 +6,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import mx.com.leenustechs.ciaState.business.repositories.EventStateRepository;
-import mx.com.leenustechs.ciaState.models.entities.EventStateEntity;
-import mx.com.leenustechs.ciaState.models.records.AtomicStateUpdate;
-import mx.com.leenustechs.ciaState.models.records.OutboxPage;
-import mx.com.leenustechs.ciaState.models.records.DeadlineCursor;
-import mx.com.leenustechs.ciaState.models.records.WorkflowDeadlinePage;
-import mx.com.leenustechs.ciaState.models.records.WorkflowPage;
-import mx.com.leenustechs.ciaState.models.types.TransactionStatus;
+import mx.com.leenustechs.ciaState.application.model.AtomicStateUpdate;
+import mx.com.leenustechs.ciaState.application.model.DeadlineCursor;
+import mx.com.leenustechs.ciaState.application.model.EventStateEntity;
+import mx.com.leenustechs.ciaState.application.model.OutboxPage;
+import mx.com.leenustechs.ciaState.application.model.WorkflowDeadlinePage;
+import mx.com.leenustechs.ciaState.application.model.WorkflowPage;
+import mx.com.leenustechs.ciaState.application.port.out.SagaStateStore;
+import mx.com.leenustechs.ciaState.domain.types.TransactionStatus;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Isolated snapshots and a lock model the atomic repository contract for workflow tests. */
-public final class MemoryEventStateRepository implements EventStateRepository {
+public final class MemoryEventStateRepository implements SagaStateStore {
     private final Map<String, EventStateEntity> states = new LinkedHashMap<>();
     private final JsonMapper mapper = JsonMapper.builder().findAndAddModules().build();
     private EventStateEntity copy(EventStateEntity entity) {
