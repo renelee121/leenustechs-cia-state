@@ -2,7 +2,7 @@ package mx.com.leenustechs.ciaState.adapter.in.kafka;
 
 import lombok.RequiredArgsConstructor;
 import mx.com.leenustechs.ciaState.application.model.CommonModel;
-import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcherService;
+import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcher;
 import mx.com.leenustechs.ciaState.application.port.out.KafkaTopic;
 import mx.com.leenustechs.ciaState.domain.constant.WorkflowProducer;
 import mx.com.leenustechs.ciaState.domain.types.EventOutcome;
@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class KafkaListenerImpl {
-    private final CommandDispatcherService commandDispatcher;
+    private final CommandDispatcher commandDispatcher;
 
     @KafkaListener(topics = KafkaTopic.LEENUSTECHS_CIA_LOBBY, containerFactory = "kafkaListenerContainerFactory")
     public void lobbyListener(CommonModel event) { commandDispatcher.execute(checkedEvent(event, true)); }

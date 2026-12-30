@@ -6,6 +6,7 @@ import mx.com.leenustechs.ciaState.application.model.CommonModel;
 import mx.com.leenustechs.ciaState.domain.types.OperationType;
 
 public interface EventOperation {
-    public CommonModelResponse execute(CommonModel event);
-    public Set<OperationType> getEventTypes();
+    CommonModelResponse execute(CommonModel event);
+
+    Set<OperationType> getEventTypes();
 }

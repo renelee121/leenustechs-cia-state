@@ -5,13 +5,13 @@ import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.Test;
 
-import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcherService;
+import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcher;
 import mx.com.leenustechs.ciaState.application.model.CommonModel;
 import mx.com.leenustechs.ciaState.domain.types.EventOutcome;
 import mx.com.leenustechs.ciaState.domain.types.OperationType;
 
 class KafkaListenerImplTest {
-    private final CommandDispatcherService dispatcher = mock(CommandDispatcherService.class);
+    private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
     private final KafkaListenerImpl listener = new KafkaListenerImpl(dispatcher);
 
     private CommonModel event(String producer) {

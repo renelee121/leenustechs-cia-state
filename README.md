@@ -58,7 +58,7 @@ principal anterior, debe apuntar a la nueva o ejecutar el JAR de Spring Boot.
 | Paquete | Responsabilidad | Verificación |
 | --- | --- | --- |
 | `adapter.in.kafka` | `CustomDeserializer` lee el mensaje. Los cuatro métodos de `KafkaListenerImpl` verifican el origen y delegan una vez por evento admitido. | `KafkaListenerBindingTest`, `KafkaListenerImplTest` |
-| `application.port.in`, `application.service` | `CommandDispatcherServiceImpl` implementa `CommandDispatcherService`. Registra los tipos que declara cada `EventOperation` y rechaza colisiones al arrancar. | `CommandDispatcherServiceImplTest`, `ApplicationStartupTest` |
+| `application.port.in`, `application.service` | `OperationTypeService` implementa `CommandDispatcher`. Registra los tipos que declara cada `EventOperation` y rechaza colisiones al arrancar. | `OperationTypeServiceTest`, `ApplicationStartupTest` |
 | `application.usecase`, `domain.workflow` | `LoginUseCase` declara las etapas. `WorkflowStage` y `StageUtils` protegen la secuencia y la unicidad de los pasos. | `LoginFlowTest`, `WorkflowStageTest`, `StageUtilsTest` |
 | `application.service` | `EventStateServiceImpl` coordina las transiciones. `StagePayloadAggregator` combina resultados. `WorkflowOutbox` crea y cancela intenciones en la misma transacción. | `EventStateServiceImplTest`, `StagePayloadAggregatorTest`, `WorkflowDeadlineTest` |
 | `adapter.in.scheduling`, `application.service` | `OutboxPublisher` y `WorkflowReconciler` disparan tres tareas y registran métricas. `OutboxService` y `WorkflowReconciliationService` conservan sus propios cursores y deciden las acciones. | `OutboxPublisherTest`, `WorkflowReconcilerTest` |

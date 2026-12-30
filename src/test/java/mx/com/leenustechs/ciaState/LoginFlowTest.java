@@ -8,7 +8,7 @@ import mx.com.leenustechs.ciaState.adapter.out.kafka.KafkaWorkflowDestinations;
 import mx.com.leenustechs.ciaState.application.dto.CommonModelResponse;
 import mx.com.leenustechs.ciaState.application.model.CommonModel;
 import mx.com.leenustechs.ciaState.application.model.EventStateEntity;
-import mx.com.leenustechs.ciaState.application.service.CommandDispatcherServiceImpl;
+import mx.com.leenustechs.ciaState.application.service.OperationTypeService;
 import mx.com.leenustechs.ciaState.application.service.EventStateServiceImpl;
 import mx.com.leenustechs.ciaState.application.usecase.LoginUseCase;
 import mx.com.leenustechs.ciaState.domain.types.OperationType;
@@ -25,7 +25,7 @@ class LoginFlowTest {
     private final EventStateServiceImpl states = new EventStateServiceImpl(
             store, json::readTree, new KafkaWorkflowDestinations(), Clock.systemUTC(), 300);
     private final LoginUseCase login = new LoginUseCase(Mappers.getMapper(CommonModelMapper.class), states);
-    private final CommandDispatcherServiceImpl dispatcher = new CommandDispatcherServiceImpl(List.of(login));
+    private final OperationTypeService dispatcher = new OperationTypeService(List.of(login));
 
     private CommonModelResponse accept(String producer, String payload) {
         return dispatcher.execute(new CommonModel("tx", producer, OperationType.LOGIN, json.readTree(payload)));

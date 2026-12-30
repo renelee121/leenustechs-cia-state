@@ -10,7 +10,7 @@ import mx.com.leenustechs.ciaState.adapter.in.scheduling.OutboxPublisher;
 import mx.com.leenustechs.ciaState.adapter.in.scheduling.WorkflowReconciler;
 import mx.com.leenustechs.ciaState.adapter.out.kafka.KafkaProducerImpl;
 import mx.com.leenustechs.ciaState.adapter.out.persistence.FirebaseEventStateRepository;
-import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcherService;
+import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcher;
 import mx.com.leenustechs.ciaState.application.port.in.EventOperation;
 import mx.com.leenustechs.ciaState.application.port.in.OutboxDelivery;
 import mx.com.leenustechs.ciaState.application.port.in.WorkflowReconciliation;
@@ -25,7 +25,7 @@ class LayerBoundaryTest {
 
     @Test
     void entryPointsReceivePortsAndImplementationsRespectTheirContracts() {
-        assertPort(KafkaListenerImpl.class, CommandDispatcherService.class);
+        assertPort(KafkaListenerImpl.class, CommandDispatcher.class);
         assertPort(OutboxPublisher.class, OutboxDelivery.class);
         assertPort(WorkflowReconciler.class, WorkflowReconciliation.class);
         assertThat(LoginUseCase.class).isAssignableTo(EventOperation.class);

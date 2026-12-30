@@ -1,6 +1,7 @@
 package mx.com.leenustechs.ciaState.infrastructure.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -11,9 +12,13 @@ import io.micrometer.core.instrument.MeterRegistry;
 import mx.com.leenustechs.ciaState.Application;
 import mx.com.leenustechs.ciaState.adapter.in.scheduling.OutboxPublisher;
 import mx.com.leenustechs.ciaState.adapter.in.scheduling.WorkflowReconciler;
-import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcherService;
+import mx.com.leenustechs.ciaState.application.model.CommonModel;
+import mx.com.leenustechs.ciaState.application.port.in.CommandDispatcher;
+import mx.com.leenustechs.ciaState.application.port.in.EventOperation;
 import mx.com.leenustechs.ciaState.application.port.in.EventStateService;
-import mx.com.leenustechs.ciaState.application.service.CommandDispatcherServiceImpl;
+import mx.com.leenustechs.ciaState.application.service.OperationTypeService;
+import mx.com.leenustechs.ciaState.application.usecase.LoginUseCase;
+import mx.com.leenustechs.ciaState.domain.types.OperationType;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
@@ -52,8 +57,13 @@ class ApplicationStartupTest {
             assertThat(context.getBeansOfType(WorkflowReconciler.class)).hasSize(scheduled ? 1 : 0);
             assertThat(context.isActive()).isTrue();
             assertThat(context.containsBean("compositeCompatibilityVerifier")).isTrue();
-            assertThat(context.getBeansOfType(CommandDispatcherService.class)).containsOnlyKeys("commandDispatcherServiceImpl");
-            assertThat(context.getBean(CommandDispatcherService.class)).isSameAs(context.getBean(CommandDispatcherServiceImpl.class));
+            assertThat(context.getBeansOfType(CommandDispatcher.class)).containsOnlyKeys("operationTypeService");
+            assertThat(context.getBean(CommandDispatcher.class)).isSameAs(context.getBean(OperationTypeService.class));
+            assertThat(context.getBeansOfType(EventOperation.class)).containsOnlyKeys("loginUseCase");
+            assertThat(context.getBean(EventOperation.class)).isSameAs(context.getBean(LoginUseCase.class));
+            var logout = new CommonModel("tx", "CIA_API", OperationType.LOGOUT, null);
+            assertThatThrownBy(() -> context.getBean(CommandDispatcher.class).execute(logout))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("No operation found for command: LOGOUT");
             assertThat(context.getBean(EventStateService.class)).isNotNull();
             assertThat(context.getBean(KafkaTemplate.class)).isNotNull();
             assertThat(context.getBean(MeterRegistry.class)).isNotNull();

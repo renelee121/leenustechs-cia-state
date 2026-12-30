@@ -7,7 +7,9 @@ import mx.com.leenustechs.ciaState.application.port.out.EventResponseMapper;
 import mx.com.leenustechs.ciaState.domain.types.OperationType;
 import mx.com.leenustechs.ciaState.domain.types.StepType;
 import mx.com.leenustechs.ciaState.domain.workflow.WorkflowStage;
+import org.springframework.stereotype.Component;
 
+@Component
 public class LoginUseCase extends AbstractWorkflowUseCase {
 
     private static final List<WorkflowStage> WORKFLOW = List.of(
