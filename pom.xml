@@ -157,7 +157,7 @@
 
                 <configuration>
                     <mainClass>
-                        mx.com.leenustechs.App
+                        mx.com.leenustechs.ciaState.Application
                     </mainClass>
                 </configuration>
             </plugin>
@@ -223,8 +223,8 @@
                         </goals>
                         <configuration>
                             <excludes>
-                                <exclude>mx/com/leenustechs/App.class</exclude>
-                                <exclude>mx/com/leenustechs/ciaState/models/constants/KafkaTopics.class</exclude>
+                                <exclude>mx/com/leenustechs/ciaState/Application.class</exclude>
+                                <exclude>mx/com/leenustechs/ciaState/application/port/out/KafkaTopic.class</exclude>
                             </excludes>
                             <rules>
                                 <rule>
